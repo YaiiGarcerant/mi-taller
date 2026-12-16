@@ -1,0 +1,125 @@
+{
+  "meta": {
+    "app": "taller-confeccion",
+    "version": 1,
+    "actualizado": "2026-12-16T12:00:00.000Z"
+  },
+  "prendas": [
+    {
+      "id": "pr_camiseta",
+      "nombre": "Camiseta básica algodón",
+      "sku": "CAM-001",
+      "precioVenta": 38000,
+      "costos": { "tela": 9500, "insumos": 1800, "corte": 1500, "confeccion": 5500, "estampado": 0, "empaque": 800, "otros": 500 }
+    },
+    {
+      "id": "pr_buzo",
+      "nombre": "Buzo con capota bordado",
+      "sku": "BUZ-002",
+      "precioVenta": 95000,
+      "costos": { "tela": 28000, "insumos": 6500, "corte": 3000, "confeccion": 14000, "estampado": 9000, "empaque": 1500, "otros": 1000 }
+    },
+    {
+      "id": "pr_delantal",
+      "nombre": "Delantal de dril estampado",
+      "sku": "DEL-003",
+      "precioVenta": 32000,
+      "costos": { "tela": 8000, "insumos": 2200, "corte": 1200, "confeccion": 4500, "estampado": 4000, "empaque": 600, "otros": 0 }
+    }
+  ],
+  "pedidos": [
+    {
+      "id": "pe_ejemplo1",
+      "numero": 1,
+      "cliente": "Cafetería La Esquina (ejemplo)",
+      "contacto": "3000000000",
+      "fechaPedido": "2026-12-02",
+      "fechaEntrega": "2026-12-20",
+      "estado": "En confección",
+      "items": [
+        { "prendaId": "pr_delantal", "nombre": "Delantal de dril estampado", "cantidad": 12, "precio": 30000, "costoUnit": 20500 },
+        { "prendaId": "pr_camiseta", "nombre": "Camiseta básica algodón", "cantidad": 10, "precio": 36000, "costoUnit": 19600 }
+      ],
+      "descuento": 20000,
+      "adicional": 35000,
+      "observaciones": "Logo al frente. Camisetas: 3 S, 4 M, 3 L.",
+      "abonos": [
+        {
+          "id": "ab_ejemplo1",
+          "fecha": "2026-12-02",
+          "monto": 350000,
+          "medio": "Nequi",
+          "referencia": "M1234567",
+          "comprobante": { "numero": "RC-001", "nota": "Anticipo del 50%", "imagen": "", "enlace": "" }
+        }
+      ]
+    },
+    {
+      "id": "pe_ejemplo2",
+      "numero": 2,
+      "cliente": "Laura Gómez (ejemplo)",
+      "contacto": "3000000001",
+      "fechaPedido": "2026-12-09",
+      "fechaEntrega": "2026-12-14",
+      "estado": "Entregado",
+      "items": [
+        { "prendaId": "pr_buzo", "nombre": "Buzo con capota bordado", "cantidad": 3, "precio": 95000, "costoUnit": 63000 }
+      ],
+      "descuento": 0,
+      "adicional": 12000,
+      "observaciones": "Tallas: 2 M, 1 XL. Adicional = domicilio.",
+      "abonos": [
+        {
+          "id": "ab_ejemplo2",
+          "fecha": "2026-12-14",
+          "monto": 297000,
+          "medio": "Transferencia",
+          "referencia": "987654",
+          "comprobante": { "numero": "RC-002", "nota": "Pago total contra entrega", "imagen": "", "enlace": "" }
+        }
+      ]
+    },
+    {
+      "id": "pe_ejemplo3",
+      "numero": 3,
+      "cliente": "Colegio San José (ejemplo)",
+      "contacto": "3000000002",
+      "fechaPedido": "2026-12-15",
+      "fechaEntrega": "2027-01-25",
+      "estado": "Cotizado",
+      "items": [
+        { "prendaId": "pr_buzo", "nombre": "Buzo con capota bordado", "cantidad": 40, "precio": 88000, "costoUnit": 63000 }
+      ],
+      "descuento": 0,
+      "adicional": 0,
+      "observaciones": "Pendiente confirmar curva de tallas.",
+      "abonos": []
+    }
+  ],
+  "gastos": [
+    {
+      "id": "ga_ejemplo1",
+      "fecha": "2026-12-05",
+      "categoria": "Arriendo",
+      "descripcion": "Arriendo del taller - diciembre (ejemplo)",
+      "valor": 180000,
+      "comprobante": { "numero": "ARR-12", "nota": "", "imagen": "", "enlace": "" }
+    },
+    {
+      "id": "ga_ejemplo2",
+      "fecha": "2026-12-10",
+      "categoria": "Servicios",
+      "descripcion": "Energía (ejemplo)",
+      "valor": 74000,
+      "comprobante": { "numero": "", "nota": "", "imagen": "", "enlace": "" }
+    },
+    {
+      "id": "ga_ejemplo3",
+      "fecha": "2026-12-12",
+      "categoria": "Transporte",
+      "descripcion": "Domicilios de materiales (ejemplo)",
+      "valor": 28000,
+      "comprobante": { "numero": "", "nota": "", "imagen": "", "enlace": "" }
+    }
+  ]
+}

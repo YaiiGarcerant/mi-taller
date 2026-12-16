@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Mi Taller de Confección</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="nav">
+    <div class="brand"><span>🧵</span><b>Mi Taller</b></div>
+    <nav id="nav">
+      <button data-vista="panel"><i>📊</i><span>Panel</span></button>
+      <button data-vista="pedidos"><i>🧾</i><span>Pedidos</span></button>
+      <button data-vista="prendas"><i>👕</i><span>Prendas</span></button>
+      <button data-vista="gastos"><i>💸</i><span>Gastos</span></button>
+      <button data-vista="comprobantes"><i>📎</i><span>Soportes</span></button>
+      <button data-vista="sync"><i>☁️</i><span>Sincronizar</span></button>
+    </nav>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <h1 id="titulo">Panel</h1>
+      <div class="top-right">
+        <span id="estadoSync" class="badge">Cargando…</span>
+        <button class="btn primary guardar-gh" title="Guardar en datos.json (GitHub)">
+          <span class="largo">Guardar en datos.json (GitHub)</span><span class="corto">Guardar</span>
+        </button>
+      </div>
+    </header>
+    <div id="aviso" class="aviso" hidden></div>
+    <main id="contenido"></main>
+  </div>
+
+  <dialog id="modal">
+    <form id="modalForm" novalidate>
+      <div class="modal-head">
+        <h2 id="modalTitulo"></h2>
+        <button type="button" class="icon-btn" data-cerrar aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <p class="modal-error" id="modalError" hidden></p>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn primary" id="modalOk">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="visor">
+    <img id="visorImg" alt="Comprobante">
+    <form method="dialog"><button class="btn">Cerrar</button></form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <input type="file" id="archivoImport" accept=".json,application/json" hidden>
+  <script src="app.js"></script>
+</body>
+</html>
