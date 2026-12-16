@@ -61,7 +61,7 @@ function toast(msg, malo = false) {
 /* ───────────────────────── Modelo de datos ───────────────────────── */
 
 function vacio() {
-  return { meta: { app: 'taller-confeccion', version: 1, actualizado: '' }, prendas: [], pedidos: [], gastos: [] };
+  return { meta: { app: 'taller-confeccion', version: 1, actualizado: '' }, prendas: [], pedidos: [], gastos: [], comparativos: [] };
 }
 
 // Valida y limpia cualquier JSON que entre (remoto, local o importado).
@@ -82,8 +82,12 @@ function normalizar(x) {
       enlace: /^https?:\/\//i.test(txt(c.enlace)) ? txt(c.enlace) : '',
     };
   };
+  const opcion = o => ({ cantidad: num(o?.cantidad), inversion: num(o?.inversion), precio: num(o?.precio) });
   return {
     meta: { app: 'taller-confeccion', version: 1, actualizado: txt(x.meta?.actualizado) },
+    comparativos: objs(x.comparativos).map(m => ({
+      id: id(m.id, 'co'), nombre: txt(m.nombre), detal: opcion(m.detal), mayor: opcion(m.mayor),
+    })),
     prendas: objs(x.prendas).map(p => ({
       id: id(p.id, 'pr'), nombre: txt(p.nombre), sku: txt(p.sku), precioVenta: num(p.precioVenta),
       costos: Object.fromEntries(COSTOS.map(([k]) => [k, num(p.costos?.[k])])),
@@ -127,6 +131,7 @@ let guardando = false;
 let vista = 'panel';
 const filtro = { modo: 'mes', mes: hoy().slice(0, 7), desde: hoy().slice(0, 8) + '01', hasta: hoy() };
 const busqueda = { texto: '', estado: '' };
+let pestanaGastos = 'gastos';
 
 function persistir(datos, b, p, e = exportado) {
   try {
@@ -149,7 +154,7 @@ function cambiar(fn) {
   return true;
 }
 
-const huella = d => JSON.stringify([d.prendas, d.pedidos, d.gastos]);
+const huella = d => JSON.stringify([d.prendas, d.pedidos, d.gastos, d.comparativos]);
 
 async function iniciar() {
   let local = null;
@@ -180,6 +185,7 @@ async function iniciar() {
   }
   vista = TITULOS[location.hash.slice(1)] ? location.hash.slice(1) : 'panel';
   render();
+  animar();
 }
 
 /* ───────────────────────── GitHub ───────────────────────── */
@@ -332,7 +338,7 @@ async function importar(archivo) {
   try { datos = normalizar(JSON.parse(await archivo.text())); }
   catch (e) { return toast('No se pudo importar: ' + e.message, true); }
   if (!confirm(`El archivo tiene ${datos.prendas.length} prendas, ${datos.pedidos.length} pedidos y ${datos.gastos.length} gastos.\n\nReemplazará TODO lo que hay en este dispositivo. ¿Continuar?`)) return;
-  if (cambiar(d => { d.prendas = datos.prendas; d.pedidos = datos.pedidos; d.gastos = datos.gastos; })) toast('Datos importados ✓');
+  if (cambiar(d => { d.prendas = datos.prendas; d.pedidos = datos.pedidos; d.gastos = datos.gastos; d.comparativos = datos.comparativos; })) toast('Datos importados ✓');
 }
 
 /* ───────────────────────── Modal ───────────────────────── */
@@ -765,6 +771,115 @@ function vistaPrendas() {
 }
 
 function vistaGastos() {
+  const tab = (k, t) => `<button class="tab ${pestanaGastos === k ? 'activo' : ''}" data-accion="pestana" data-id="${k}">${t}</button>`;
+  return `<div class="tabs">${tab('gastos', '💸 Gastos')}${tab('matriz', '⚖️ Detal vs. por mayor')}</div>` +
+    (pestanaGastos === 'matriz' ? vistaMatriz() : listaGastos());
+}
+
+/* ── Matriz comparativa: invertir al detal vs. al por mayor ── */
+
+function calcularOpcion(o) {
+  const ventas = o.cantidad * o.precio;
+  const ganancia = ventas - o.inversion;
+  const costo = o.cantidad ? o.inversion / o.cantidad : 0;
+  return { ...o, ventas, ganancia, costo,
+    gananciaUnidad: o.cantidad ? ganancia / o.cantidad : 0,
+    margen: ventas ? ganancia / ventas * 100 : null,
+    retorno: o.inversion ? ganancia / o.inversion * 100 : null,
+    equilibrio: o.precio ? Math.ceil(o.inversion / o.precio) : null,
+    completa: o.cantidad > 0 && o.inversion > 0 && o.precio > 0 };
+}
+
+function tablaMatriz(m) {
+  const d = calcularOpcion(m.detal), y = calcularOpcion(m.mayor);
+  const fila = (titulo, k, formato, mejor = 0, destacar = false) => {
+    const celda = (a, b) => {
+      const v = a[k];
+      const gana = mejor && d.completa && y.completa && v !== b[k] && (v - b[k]) * mejor > 0;
+      const color = destacar ? (v < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400') : '';
+      return `<td class="px-2 py-2 text-right tabular-nums ${color} ${gana ? 'bg-emerald-500/10 font-semibold' : ''}">${v === null ? '—' : formato(v)}</td>`;
+    };
+    return `<tr class="border-t border-slate-500/15 ${destacar ? 'font-semibold' : ''}">
+      <th scope="row" class="py-2 pr-1 text-left text-xs font-medium text-slate-500 dark:text-slate-400">${titulo}</th>${celda(d, y)}${celda(y, d)}</tr>`;
+  };
+  let veredicto = 'Llena cantidad, inversión y precio en las dos opciones para comparar.';
+  if (d.completa && y.completa) {
+    if (y.ganancia === d.ganancia) veredicto = 'Las dos opciones dejan la misma ganancia total.';
+    else {
+      const [g, p, nombre] = y.ganancia > d.ganancia ? [y, d, 'al por mayor'] : [d, y, 'al detal'];
+      veredicto = g.ganancia < 0
+        ? 'Ojo: con estos precios pierdes plata en las dos opciones.'
+        : `🏆 Te conviene <b>${nombre}</b>: ganas ${cop(g.ganancia - p.ganancia)} más en total.`;
+    }
+  }
+  return `<div class="overflow-x-auto"><table class="w-full border-collapse text-[13px] sm:text-sm">
+      <thead><tr><td></td>
+        <th scope="col" class="px-2 pb-2 text-right">🛍️ Detal</th>
+        <th scope="col" class="px-2 pb-2 text-right">📦 Por mayor</th></tr></thead>
+      <tbody>
+        ${fila('Unidades', 'cantidad', v => fmtNum.format(v))}
+        ${fila('Inversión total', 'inversion', cop)}
+        ${fila('Me sale c/u', 'costo', cop, -1)}
+        ${fila('Lo vendo c/u a', 'precio', cop)}
+        ${fila('Ganancia c/u', 'gananciaUnidad', cop, 1, true)}
+        ${fila('Total en ventas', 'ventas', cop)}
+        ${fila('Ganancia total', 'ganancia', cop, 1, true)}
+        ${fila('Margen', 'margen', pct, 1)}
+        ${fila('Retorno de la inversión', 'retorno', pct, 1)}
+        ${fila('Unidades para recuperar', 'equilibrio', v => fmtNum.format(v))}
+      </tbody></table></div>
+    <p class="veredicto">${veredicto}</p>`;
+}
+
+function vistaMatriz() {
+  return `
+    <div class="barra"><button class="btn primary" data-accion="nueva-matriz">+ Nueva comparación</button></div>
+    <div class="grid">${db.comparativos.map(m => `<article class="card">
+      <div class="cab"><h4>${esc(m.nombre)}</h4></div>
+      <div class="my-3">${tablaMatriz(m)}</div>
+      <div class="acciones">
+        <button class="btn sm" data-accion="editar-matriz" data-id="${m.id}">Editar</button>
+        <button class="btn sm danger" data-accion="borrar-matriz" data-id="${m.id}">Eliminar</button>
+      </div>
+    </article>`).join('') || '<div class="vacio">Compara cuánto ganas comprando al detal o al por mayor. Crea tu primera comparación.</div>'}</div>
+    <p class="nota">Es una calculadora para decidir: estos valores no se suman a tus gastos ni a la ganancia del Panel.</p>`;
+}
+
+function leerMatriz(f) {
+  const op = k => ({
+    cantidad: leerDinero(f[k + '_cantidad'].value), inversion: leerDinero(f[k + '_inversion'].value), precio: leerDinero(f[k + '_precio'].value),
+  });
+  return { nombre: f.nombre.value.trim(), detal: op('detal'), mayor: op('mayor') };
+}
+function resumenMatriz() {
+  $('#resumenMatriz').innerHTML = tablaMatriz(leerMatriz($('#modalForm')));
+}
+
+function formMatriz(id) {
+  const cero = { cantidad: 0, inversion: 0, precio: 0 };
+  const m = db.comparativos.find(x => x.id === id) || { id: uid('co'), nombre: '', detal: cero, mayor: cero };
+  const campos = (k, titulo) => `
+    <div class="seccion">${titulo}</div>
+    <label class="campo">Cantidad de unidades${campoDinero(k + '_cantidad', m[k].cantidad)}</label>
+    <label class="campo">Inversión total (lo que pagas)${campoDinero(k + '_inversion', m[k].inversion)}</label>
+    <label class="campo full">Precio al que vendo cada unidad${campoDinero(k + '_precio', m[k].precio)}</label>`;
+  abrirModal(id ? 'Editar comparación' : 'Nueva comparación', `
+    <label class="campo full">¿Qué vas a comparar?<input name="nombre" placeholder="Ej. Camisetas básicas" value="${esc(m.nombre)}"></label>
+    ${campos('detal', '🛍️ Inversión al detal')}
+    ${campos('mayor', '📦 Inversión al por mayor')}
+    <div class="resumen" id="resumenMatriz"></div>`,
+  f => {
+    const nuevo = { id: m.id, ...leerMatriz(f) };
+    if (!nuevo.nombre) return errorModal('Escribe qué vas a comparar.');
+    return cambiar(d => {
+      const i = d.comparativos.findIndex(x => x.id === m.id);
+      if (i >= 0) d.comparativos[i] = nuevo; else d.comparativos.push(nuevo);
+    });
+  });
+  resumenMatriz();
+}
+
+function listaGastos() {
   const lista = [...db.gastos].sort((a, b) => b.fecha.localeCompare(a.fecha));
   return `
     <div class="barra"><button class="btn primary" data-accion="nuevo-gasto">+ Nuevo gasto</button></div>
@@ -865,10 +980,21 @@ function render() {
   pintarEstado();
 }
 
+let temporizadorAnim;
+function animar() {
+  const c = $('#contenido');
+  c.classList.remove('entrando');
+  void c.offsetWidth;
+  c.classList.add('entrando');
+  clearTimeout(temporizadorAnim);
+  temporizadorAnim = setTimeout(() => c.classList.remove('entrando'), 900);
+}
+
 function ir(v) {
   vista = v;
   history.replaceState(null, '', '#' + v);
   render();
+  animar();
   scrollTo(0, 0);
 }
 
@@ -894,6 +1020,11 @@ const ACCIONES = {
   'editar-gasto': d => formGasto(d.id),
   'borrar-gasto': d => confirm('¿Eliminar este gasto?') &&
     cambiar(x => { x.gastos = x.gastos.filter(g => g.id !== d.id); }),
+  'pestana': d => { pestanaGastos = d.id; render(); animar(); },
+  'nueva-matriz': () => formMatriz(),
+  'editar-matriz': d => formMatriz(d.id),
+  'borrar-matriz': d => confirm('¿Eliminar esta comparación?') &&
+    cambiar(x => { x.comparativos = x.comparativos.filter(m => m.id !== d.id); }),
   'probar': () => { guardarConfig(); probarConexion(); },
   'olvidar-token': () => {
     if (!confirm('¿Borrar el token guardado en este navegador?')) return;
@@ -903,8 +1034,8 @@ const ACCIONES = {
   'cargar-gh': cargarDeGitHub,
   'descargar': descargar,
   'importar': () => $('#archivoImport').click(),
-  'vaciar': () => confirm('Se borrarán todas las prendas, pedidos y gastos de este dispositivo (GitHub no cambia hasta que pulses Guardar). ¿Continuar?') &&
-    cambiar(x => { x.prendas = []; x.pedidos = []; x.gastos = []; }),
+  'vaciar': () => confirm('Se borrarán todas las prendas, pedidos, gastos y comparaciones de este dispositivo (GitHub no cambia hasta que pulses Guardar). ¿Continuar?') &&
+    cambiar(x => { x.prendas = []; x.pedidos = []; x.gastos = []; x.comparativos = []; }),
   'usar-remoto': () => {
     if (!confirm('Se descartarán los cambios sin subir de este dispositivo. ¿Continuar?')) return;
     if (persistir(remotoNuevo, remotoNuevo.meta.actualizado, false)) { remotoNuevo = null; render(); }
@@ -956,6 +1087,7 @@ document.addEventListener('input', e => {
     busqueda.texto = t.value;
     $('#listaPedidos').innerHTML = listaPedidos();
   }
+  if (t.closest('#modal') && $('#resumenMatriz')) resumenMatriz();
   if (t.closest('#modal') && $('#resumen')) {
     if ($('#items')) resumenPedido(); else resumenPrenda();
   }
