@@ -15,7 +15,7 @@ const COSTOS = [
   ['otros', 'Otros'],
 ];
 const ESTADOS = ['Cotizado', 'En confección', 'Terminado', 'Entregado'];
-const COLOR_ESTADO = { 'Cotizado': '', 'En confección': 'warn', 'Terminado': 'info', 'Entregado': 'ok' };
+const ESTADO_CORTO = { 'Cotizado': 'Cotizado', 'En confección': 'Confección', 'Terminado': 'Terminado', 'Entregado': 'Entregado' };
 const MEDIOS = ['Efectivo', 'Transferencia', 'Nequi', 'Daviplata', 'Tarjeta', 'Otro'];
 const CATEGORIAS = ['Servicios', 'Arriendo', 'Mantenimiento', 'Transporte', 'Insumos generales', 'Otros'];
 const TITULOS = {
@@ -49,13 +49,20 @@ function fecha(f) {
 }
 
 let temporizadorToast;
-function toast(msg, malo = false) {
+function toast(msg, malo = false, deshacer = null) {
   const t = $('#toast');
   t.textContent = msg;
+  if (deshacer) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Deshacer';
+    b.onclick = () => { t.hidden = true; deshacer(); };
+    t.append(b);
+  }
   t.classList.toggle('bad', malo);
   t.hidden = false;
   clearTimeout(temporizadorToast);
-  temporizadorToast = setTimeout(() => t.hidden = true, malo ? 6500 : 2800);
+  temporizadorToast = setTimeout(() => t.hidden = true, malo || deshacer ? 6500 : 2800);
 }
 
 /* ───────────────────────── Modelo de datos ───────────────────────── */
@@ -694,7 +701,9 @@ function tarjetaPedido(p, abiertos) {
       <div><h4>#${p.numero} · ${esc(p.cliente)}</h4>
         <small>Pedido: ${fecha(p.fechaPedido)}<br>Entrega: ${fecha(p.fechaEntrega)}</small>
         ${atrasado ? '<br><span class="badge bad">⚠ Entrega vencida</span>' : ''}</div>
-      <span class="badge ${COLOR_ESTADO[p.estado]}">${p.estado}</span>
+    </div>
+    <div class="estados" role="group" aria-label="Estado del pedido">
+      ${ESTADOS.map((e, n) => `<button type="button" data-accion="estado" data-id="${p.id}" data-valor="${e}" data-n="${n}" aria-pressed="${e === p.estado}">${ESTADO_CORTO[e]}</button>`).join('')}
     </div>
     <div class="lineas">
       ${p.items.map(i => `<div><span>${i.cantidad} × ${esc(i.nombre)}</span><span>${cop(i.cantidad * i.precio)}</span></div>`).join('')}
@@ -705,6 +714,7 @@ function tarjetaPedido(p, abiertos) {
       <div><span>${saldo < 0 ? 'Saldo a favor del cliente' : 'Saldo pendiente'}</span>
         <span class="${saldo > 0 ? 'neg' : 'pos'}"><b>${cop(Math.abs(saldo))}</b></span></div>
     </div>
+    ${total > 0 ? `<div class="pago"><div><i style="width:${Math.min(100, pagado / total * 100)}%"></i></div><small>${Math.min(100, Math.floor(pagado / total * 100))} % pagado</small></div>` : ''}
     ${p.observaciones ? `<div class="obs">${esc(p.observaciones)}</div>` : ''}
     <details data-id="${p.id}" ${abiertos.has(p.id) ? 'open' : ''}>
       <summary>Abonos (${p.abonos.length})</summary>
@@ -739,9 +749,10 @@ function vistaPedidos() {
   return `
     <div class="barra">
       <input class="crece" type="search" id="buscar" placeholder="Buscar cliente, prenda, #…" value="${esc(busqueda.texto)}">
-      <select id="filtroEstado" aria-label="Estado"><option value="">Todos los estados</option>
-        ${ESTADOS.map(e => `<option ${e === busqueda.estado ? 'selected' : ''}>${e}</option>`).join('')}</select>
       <button class="btn primary" data-accion="nuevo-pedido">+ Nuevo pedido</button>
+    </div>
+    <div class="chips" role="group" aria-label="Filtrar por estado">
+      ${['', ...ESTADOS].map(e => `<button type="button" data-accion="filtro-estado" data-valor="${e}" aria-pressed="${e === busqueda.estado}">${e ? ESTADO_CORTO[e] : 'Todos'}<b>${e ? db.pedidos.filter(p => p.estado === e).length : db.pedidos.length}</b></button>`).join('')}
     </div>
     <div class="grid" id="listaPedidos">${listaPedidos()}</div>`;
 }
@@ -1012,6 +1023,8 @@ const ACCIONES = {
   'editar-pedido': d => formPedido(d.id),
   'borrar-pedido': d => confirm('¿Eliminar este pedido junto con todos sus abonos?') &&
     cambiar(x => { x.pedidos = x.pedidos.filter(p => p.id !== d.id); }),
+  'filtro-estado': d => { busqueda.estado = d.valor; render(); },
+  'estado': d => cambiarEstado(d.id, d.valor),
   'nuevo-abono': d => formAbono(d.id),
   'editar-abono': d => formAbono(d.pedido, d.id),
   'borrar-abono': d => confirm('¿Eliminar este abono?') &&
@@ -1044,6 +1057,14 @@ const ACCIONES = {
     if (persistir(db, remotoNuevo.meta.actualizado, true)) { remotoNuevo = null; render(); }
   },
 };
+
+function cambiarEstado(id, nuevo) {
+  const p = db.pedidos.find(x => x.id === id);
+  if (!p || p.estado === nuevo || !ESTADOS.includes(nuevo)) return;
+  const antes = p.estado;
+  const poner = e => cambiar(d => { const q = d.pedidos.find(x => x.id === id); if (q) q.estado = e; });
+  if (poner(nuevo)) toast(`Pedido #${p.numero}: ${nuevo}`, false, () => poner(antes));
+}
 
 function guardarConfig() {
   const f = $('#formConfig');
@@ -1098,10 +1119,6 @@ document.addEventListener('change', async e => {
   if (t.dataset.filtro) {
     if (t.value) filtro[t.dataset.filtro] = t.value;
     return render();
-  }
-  if (t.id === 'filtroEstado') {
-    busqueda.estado = t.value;
-    $('#listaPedidos').innerHTML = listaPedidos();
   }
   if (t.matches('[data-i="prendaId"]')) {
     const p = db.prendas.find(x => x.id === t.value);
